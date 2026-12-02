@@ -2,6 +2,11 @@
 
 O mesmo histórico aparece no painel, no botão "Histórico" do cabeçalho.
 
+## 2.3 · 02/12/2026 · Filtros de período e só Fast Track
+- Filtro de mês aceita vários meses ao mesmo tempo (caixas de seleção).
+- Novo filtro de Ano, combinado com os meses escolhidos.
+- O painel considera só demandas Fast Track (AMS e Interno ficam de fora). Saíram o filtro "Tipo Demanda" e o gráfico "Propostas por tipo de demanda".
+
 ## 2.2 · 18/11/2026 · Publicação no GitHub Pages
 - Painel publicado em link próprio, com os dados atualizados automaticamente de segunda a sexta às 17h.
 - A versão publicada recebe só os campos usados nos gráficos: sem nomes de clientes, projetos, observações ou IDs.
