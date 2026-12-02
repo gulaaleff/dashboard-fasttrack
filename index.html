@@ -65,6 +65,21 @@
   select:focus,input.search:focus{outline:none;border-color:var(--sky);box-shadow:0 0 0 3px rgba(102,182,255,.25)}
   select{min-width:125px}
   input.search{width:240px;cursor:text}
+  .filters .flt{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.4px}
+  .ms{position:relative}
+  .msBtn{background:var(--field);color:var(--txt);border:1px solid var(--line);border-radius:30px;padding:7px 34px 7px 14px;font-size:13px;cursor:pointer;font-family:inherit;min-width:150px;max-width:230px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;text-transform:none;letter-spacing:0}
+  .msBtn::after{content:'';position:absolute;right:14px;top:50%;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-70%) rotate(45deg);opacity:.8}
+  .msBtn:focus,.ms.on .msBtn{outline:none;border-color:var(--sky);box-shadow:0 0 0 3px rgba(102,182,255,.25)}
+  .msPop{display:none;position:absolute;top:calc(100% + 6px);left:0;z-index:40;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.25);padding:8px;min-width:240px;text-transform:none;letter-spacing:0}
+  .ms.on .msPop{display:block}
+  .msPop .msAll{display:flex;gap:6px;padding:2px 4px 8px;border-bottom:1px solid var(--line);margin-bottom:6px}
+  .msPop .msAll button{flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:20px;padding:4px 8px;font-size:11.5px;cursor:pointer;font-family:inherit;white-space:nowrap}
+  .msPop .msAll button:hover{border-color:var(--sky)}
+  .msGrid{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px}
+  .msPop label.opt{display:flex;flex-direction:row;align-items:center;gap:8px;padding:5px 6px;border-radius:8px;font-size:13px;color:var(--txt);cursor:pointer;text-transform:none;letter-spacing:0}
+  .msPop label.opt:hover{background:var(--panel2)}
+  .msPop input{accent-color:var(--sky);width:15px;height:15px;cursor:pointer}
+  .msPop label.opt.vazio{color:var(--mut)}
   button.reset{background:var(--accent);border:none;color:#fff;padding:8px 18px;border-radius:30px;cursor:pointer;font-size:13px;font-weight:500;font-family:inherit}
   button.reset:hover{background:var(--navy)}
   .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
@@ -167,9 +182,8 @@
     <div class="card span8"><h3>Propostas recebidas por mês <span style="color:var(--mut);font-weight:400">(recebimento vs. ganhos)</span></h3><div class="cw"><canvas id="cMes"></canvas></div></div>
     <div class="card span4"><h3>Funil de propostas <span style="color:var(--mut);font-weight:400;font-size:11px">· execução = Novo/Em Andam./Revisão</span></h3><div class="cw"><canvas id="cFunil"></canvas></div></div>
     <div class="card span12"><h3>Taxa de conversão por faixa de valor <span style="color:var(--mut);font-weight:400">(conversão = ganhas ÷ propostas da faixa · win rate = ganhas ÷ ganhas+perdidas)</span></h3><div class="cw"><canvas id="cFaixa"></canvas></div></div>
-    <div class="card span4"><h3>Motivos de perda</h3><div class="cw"><canvas id="cPerda"></canvas></div></div>
-    <div class="card span4"><h3>Valor de pipeline por status (R$)</h3><div class="cw"><canvas id="cValor"></canvas></div></div>
-    <div class="card span4"><h3>Propostas por tipo de demanda</h3><div class="cw"><canvas id="cDemanda"></canvas></div></div>
+    <div class="card span6"><h3>Motivos de perda</h3><div class="cw"><canvas id="cPerda"></canvas></div></div>
+    <div class="card span6"><h3>Valor de pipeline por status (R$)</h3><div class="cw"><canvas id="cValor"></canvas></div></div>
     <div class="card span12"><h3>Top comerciais (nº de propostas)</h3><div class="cw"><canvas id="cComercial"></canvas></div></div>
   </div>
 </div>
@@ -202,6 +216,10 @@ function applyTheme(t){
 // ---------- HISTÓRICO DE VERSÕES ----------
 // Ao alterar o painel: inclua a nova versão NO TOPO desta lista.
 const VERSOES=[
+  {v:'2.3',d:'02/12/2026',t:'Filtros de período e só Fast Track',i:[
+    'Filtro de mês agora aceita vários meses ao mesmo tempo (caixas de seleção).',
+    'Novo filtro de Ano, que combina com os meses escolhidos.',
+    'O painel passa a considerar só demandas Fast Track. AMS e Interno ficam de fora; por isso saíram o filtro "Tipo Demanda" e o gráfico "Propostas por tipo de demanda".']},
   {v:'2.2',d:'18/11/2026',t:'Publicação no GitHub Pages',i:[
     'Painel publicado em link próprio, com os dados atualizados automaticamente de segunda a sexta às 17h.',
     'A versão publicada recebe só os campos usados nos gráficos: sem nomes de clientes, projetos, observações ou IDs.']},
@@ -289,36 +307,57 @@ function showLoader(title,msg){
   document.getElementById('ldMsg').textContent=msg;
 }
 function hideLoader(){document.getElementById('loader').style.display='none';}
+function ehFastTrack(d){return String(d.demanda||'').toLowerCase().replace(/[^a-z]/g,'')==='fasttrack';}
 async function boot(){
   showLoader('Carregando dados…','Buscando a última atualização.');
-  try{DATA=await loadPublicado();finishLoad();}
+  try{DATA=(await loadPublicado()).filter(ehFastTrack);finishLoad();}
   catch(e){showLoader('Não foi possível carregar os dados','Tente atualizar a página em alguns instantes.');}
 }
 function finishLoad(){
   hideLoader();
   buildFilters();
-  document.getElementById('stamp').textContent='Atualizado em '+(META.atualizado||'—')+' · '+DATA.length+' propostas';
+  document.getElementById('stamp').textContent='Atualizado em '+(META.atualizado||'—')+' · '+DATA.length+' propostas Fast Track';
   render();
 }
 document.getElementById('themeBtn').onclick=()=>{TEMA=TEMA==='dark'?'light':'dark';applyTheme(TEMA);render();};
 document.getElementById('refreshBtn').onclick=async()=>{
   const b=document.getElementById('refreshBtn');b.textContent='…';
-  try{DATA=await loadPublicado();finishLoad();}catch(e){showLoader('Não foi possível carregar os dados','Tente atualizar a página em alguns instantes.');}
+  try{DATA=(await loadPublicado()).filter(ehFastTrack);finishLoad();}catch(e){showLoader('Não foi possível carregar os dados','Tente atualizar a página em alguns instantes.');}
   b.textContent='↻ Atualizar';
 };
 
 // ---------- FILTERS ----------
-const F={mes:'',demanda:'',comercial:'',arquiteto:'',status_bid:'',modulo:''};
+const F={ano:'',mes:[],comercial:'',arquiteto:'',status_bid:'',modulo:''};
+function limparF(){Object.keys(F).forEach(k=>F[k]=k==='mes'?[]:'');}
 let BASE='id'; // 'id' = só com ID HubSpot (padrão) · 'ok' = ID localizado na base FT · '' = todas
 const BASELBL={id:'Só com ID HubSpot',ok:'ID localizado no HubSpot',all:'Todas'};
 let SEARCHEL=null;
 function uniq(k){return [...new Set(DATA.map(d=>d[k]).filter(Boolean))].sort();}
 function modulosList(){const s=new Set();DATA.forEach(d=>{(d.modulos||'').split(',').forEach(m=>{m=m.trim();if(m)s.add(m)})});return [...s].sort();}
 function meses(){const s=new Set();DATA.forEach(d=>{if(d.dt_receb)s.add(d.dt_receb.slice(0,7))});return [...s].sort();}
+function anos(){return [...new Set(meses().map(m=>m.slice(0,4)))].sort().reverse();}
+function mesesVisiveis(){return meses().filter(m=>(!F.ano||m.slice(0,4)===F.ano)&&(!F.mes.length||F.mes.includes(m.slice(5,7))));}
+function msTexto(){const n=F.mes.length;if(!n)return 'Todos';const l=[...F.mes].sort().map(m=>MESES[+m-1]);return n<=3?l.join(', '):n+' meses';}
+function buildMes(fc){
+  const disp=new Set(meses().filter(m=>!F.ano||m.slice(0,4)===F.ano).map(m=>m.slice(5,7)));
+  const l=document.createElement('div');l.className='flt';l.appendChild(document.createTextNode('Mês (receb.)'));
+  const w=document.createElement('div');w.className='ms';
+  const b=document.createElement('button');b.type='button';b.className='msBtn';b.id='f_mes';b.textContent=msTexto();
+  b.setAttribute('aria-haspopup','true');b.setAttribute('aria-expanded','false');
+  const pop=document.createElement('div');pop.className='msPop';
+  pop.innerHTML='<div class="msAll"><button type="button" data-a="todos">Marcar todos</button><button type="button" data-a="limpar">Limpar</button></div><div class="msGrid">'
+    +MESES.map((nm,i)=>{const mm=String(i+1).padStart(2,'0');return '<label class="opt'+(disp.has(mm)?'':' vazio')+'"><input type="checkbox" value="'+mm+'"'+(F.mes.includes(mm)?' checked':'')+'>'+nm+'</label>';}).join('')+'</div>';
+  const sync=()=>{F.mes=[...pop.querySelectorAll('input:checked')].map(x=>x.value);if(F.mes.length===12)F.mes=[];b.textContent=msTexto();render();};
+  pop.querySelectorAll('input').forEach(x=>x.onchange=sync);
+  pop.querySelector('[data-a=todos]').onclick=e=>{e.preventDefault();pop.querySelectorAll('input').forEach(x=>x.checked=disp.has(x.value));sync();};
+  pop.querySelector('[data-a=limpar]').onclick=e=>{e.preventDefault();pop.querySelectorAll('input').forEach(x=>x.checked=false);sync();};
+  b.onclick=e=>{e.preventDefault();const on=!w.classList.contains('on');w.classList.toggle('on',on);b.setAttribute('aria-expanded',on);};
+  w.append(b,pop);l.appendChild(w);fc.appendChild(l);
+}
+document.addEventListener('click',e=>{document.querySelectorAll('.ms.on').forEach(w=>{if(!w.contains(e.target)){w.classList.remove('on');w.querySelector('.msBtn').setAttribute('aria-expanded','false');}});});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.ms.on').forEach(w=>w.classList.remove('on'));});
 function buildFilters(){
   const FILTDEF=[
-    ['mes','Mês (receb.)',meses().map(m=>[m,MESES[+m.slice(5,7)-1]+'/'+m.slice(0,4)])],
-    ['demanda','Tipo Demanda',uniq('demanda').map(v=>[v,v])],
     ['status_bid','Status BID',uniq('status_bid').map(v=>[v,v])],
     ['comercial','Comercial',uniq('comercial').map(v=>[v,v])],
     ['arquiteto','Arquiteto',uniq('arquiteto').map(v=>[v,v])],
@@ -330,6 +369,12 @@ function buildFilters(){
   bs.innerHTML='<option value="id">'+BASELBL.id+'</option><option value="ok">'+BASELBL.ok+'</option><option value="">'+BASELBL.all+'</option>';
   bs.value=BASE;bs.onchange=()=>{BASE=bs.value;render();};
   bl.appendChild(bs);fc.appendChild(bl);
+  const al=document.createElement('label');al.textContent='Ano';
+  const as=document.createElement('select');as.id='f_ano';
+  as.innerHTML='<option value="">Todos</option>'+anos().map(a=>'<option value="'+a+'">'+a+'</option>').join('');
+  as.value=F.ano;as.onchange=()=>{F.ano=as.value;buildFilters();render();};
+  al.appendChild(as);fc.appendChild(al);
+  buildMes(fc);
   FILTDEF.forEach(([k,lbl,opts])=>{
     const l=document.createElement('label');l.textContent=lbl;
     const s=document.createElement('select');s.id='f_'+k;
@@ -339,15 +384,15 @@ function buildFilters(){
     l.appendChild(s);fc.appendChild(l);
   });
   const rb=document.createElement('button');rb.className='reset';rb.textContent='Limpar';
-  rb.onclick=()=>{Object.keys(F).forEach(k=>F[k]='');BASE='id';buildFilters();render();};
+  rb.onclick=()=>{limparF();BASE='id';buildFilters();render();};
   fc.appendChild(rb);
 }
 function filtered(ignoraBase){
   return DATA.filter(d=>{
     if(!ignoraBase&&BASE==='id'&&!d._hsid)return false;
     if(!ignoraBase&&BASE==='ok'&&!d._hs)return false;
-    if(F.mes&&(d.dt_receb||'').slice(0,7)!==F.mes)return false;
-    if(F.demanda&&d.demanda!==F.demanda)return false;
+    if(F.ano&&(d.dt_receb||'').slice(0,4)!==F.ano)return false;
+    if(F.mes.length&&!F.mes.includes((d.dt_receb||'').slice(5,7)))return false;
     if(F.status_bid&&d.status_bid!==F.status_bid)return false;
     if(F.comercial&&d.comercial!==F.comercial)return false;
     if(F.arquiteto&&d.arquiteto!==F.arquiteto)return false;
@@ -417,7 +462,7 @@ function renderDash(rows){
   document.getElementById('kpis').innerHTML='<div class="kgrp one"><h4>Volume e pipeline</h4><div class="krow">'+g1+'</div></div>'
     +'<div class="kgrp"><h4>Resultado comercial</h4>'+g2+'</div>'
     +'<div class="kgrp one"><h4>Em andamento</h4><div class="krow">'+g3+'</div></div>';
-  const ms=meses();
+  const ms=mesesVisiveis();
   const recCount=ms.map(m=>rows.filter(d=>(d.dt_receb||'').slice(0,7)===m).length);
   const ganCount=ms.map(m=>ganho.filter(d=>(d.data_ganho_perdido||d.dt_receb||'').slice(0,7)===m).length);
   const mlab=ms.map(m=>MESES[+m.slice(5,7)-1]+'/'+m.slice(2,4));
@@ -439,8 +484,6 @@ function renderDash(rows){
   const lr={};perdido.forEach(d=>{const k=d.lost_review&&d.lost_review!=='N/A'?d.lost_review:'Não classif.';lr[k]=(lr[k]||0)+1;});
   draw('cPerda',{type:'doughnut',data:{labels:Object.keys(lr),datasets:[{data:Object.values(lr),backgroundColor:[CO.red,CO.amber,CO.violet,CO.cyan,CO.mut]}]},options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}}});
   draw('cValor',{type:'bar',data:{labels:['Em aberto','Ganho','Perdido','Cancelado'],datasets:[{data:[val(aberto),val(ganho),val(perdido),val(cancel)],backgroundColor:[CO.amber,CO.green,CO.red,'#94a3b8'],borderRadius:4}]},options:{maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>BRL(c.raw)}}},scales:{y:{beginAtZero:true,grid:{color:GRID},ticks:{callback:v=>'R$'+(v/1000)+'k'}},x:{grid:{display:false}}}}});
-  const dm={};rows.forEach(d=>{const k=d.demanda||'—';dm[k]=(dm[k]||0)+1;});
-  draw('cDemanda',{type:'pie',data:{labels:Object.keys(dm),datasets:[{data:Object.values(dm),backgroundColor:[CO.accent,CO.cyan,CO.violet,CO.amber]}]},options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}}});
   const cm={};rows.forEach(d=>{if(d.comercial)cm[d.comercial]=(cm[d.comercial]||0)+1;});
   const cmS=Object.entries(cm).sort((a,b)=>b[1]-a[1]).slice(0,10);
   draw('cComercial',{type:'bar',data:{labels:cmS.map(x=>x[0]),datasets:[{data:cmS.map(x=>x[1]),backgroundColor:CO.cyan,borderRadius:4}]},options:{indexAxis:'y',maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{beginAtZero:true,grid:{color:GRID}},y:{grid:{display:false}}}}});
